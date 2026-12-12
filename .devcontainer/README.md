@@ -45,6 +45,7 @@ docker run -d \
   -e ACME_EMAIL=test@example.com \
   -e CLOUDNS_AUTH_ID=your-id \
   -e CLOUDNS_AUTH_PASSWORD=your-password \
+  -e KUMPEDNS_API_TOKEN=your-token \
   -v $(pwd)/sites:/sites:ro \
   -v caddy_data:/data \
   -v caddy_config:/config \

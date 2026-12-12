@@ -2,8 +2,11 @@ FROM caddy:2.11.2-builder AS builder
 # Plugin versions pinned for reproducibility
 # Update these periodically to get security fixes and new features
 # Versions last checked: March 11, 2026
+COPY caddy-dns-autons /src/caddy-dns-autons
 RUN xcaddy build \
     --with github.com/caddy-dns/cloudns@v1.1.0 \
+    --with github.com/caddy-dns/powerdns@v1.0.2 \
+    --with github.com/kumpeapps/caddy-dns-autons=/src/caddy-dns-autons \
     --with github.com/mholt/caddy-ratelimit@v0.1.0 \
     --with github.com/stardothosting/caddy-altcha@e4f123b \
     --with pkg.jsn.cam/caddy-defender=github.com/JasonLovesDoggo/caddy-defender@v0.10.0 \

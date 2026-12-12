@@ -418,11 +418,60 @@
     }
 }
 
-# SSL/HTTPS defaults with CloudNS
-# Combines CloudNS DNS-01 challenge with site defaults (error pages + compression)
-# This is the most common starting point for HTTPS sites
+# =============================================================================
+# KUMPEDNS DNS-01 CHALLENGE (PowerDNS at kumpedns.us)
+# =============================================================================
+# Same shape as cloudns_dns. Import in a site block:
+#   import kumpedns_dns
+(kumpedns_dns) {
+    tls {
+        dns powerdns {
+            server_url https://www.kumpedns.us
+            server_id localhost
+            api_token {$KUMPEDNS_API_TOKEN}
+        }
+        propagation_delay 2m
+        propagation_timeout -1
+        resolvers 1.1.1.1 8.8.8.8
+    }
+}
+
+# =============================================================================
+# DNS-01 BY NAMESERVER TEMPLATE (Let's Encrypt certificate requests only)
+# =============================================================================
+# Each certificate request and renewal looks up the domain's nameservers again.
+# Existing CloudNS certificates keep renewing while the zone uses pns*.kumpedns.us.
+# After those nameservers change to ns*.kumpedns.us, the next renewal uses Kumpedns.
+# "*" matches any text, so ns14.kumpedns.us or pns35.kumpedns.us needs no new line.
+# Every authoritative nameserver must match the same template.
+#   pns*.kumpedns.us -> CloudNS
+#   ns*.kumpedns.us  -> Kumpedns
+(auto_dns) {
+    tls {
+        dns autons {
+            resolver 1.1.1.1
+            resolver 8.8.8.8
+            template pns*.kumpedns.us cloudns {
+                auth_id {$CLOUDNS_AUTH_ID}
+                auth_password {$CLOUDNS_AUTH_PASSWORD}
+            }
+            template ns*.kumpedns.us powerdns {
+                server_url https://www.kumpedns.us
+                server_id localhost
+                api_token {$KUMPEDNS_API_TOKEN}
+            }
+        }
+        propagation_delay 2m
+        propagation_timeout -1
+        resolvers 1.1.1.1 8.8.8.8
+    }
+}
+
+# SSL/HTTPS defaults
+# Picks CloudNS or Kumpedns from the domain's nameservers, then applies
+# error pages and compression. Both provider tokens must be set.
 (ssl_defaults) {
-    import cloudns_dns
+    import auto_dns
     import site_defaults
 }
 

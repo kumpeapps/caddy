@@ -16,7 +16,7 @@ A production-ready Caddy web server setup with automatic HTTPS, DNS-01 challenge
 ## Features
 
 - 🔒 Automatic HTTPS with Let's Encrypt
-- 🌐 DNS-01 challenge support (CloudNS)
+- 🌐 DNS-01 challenge support (CloudNS and Kumpedns)
 - 🛡️ Built-in bot protection and rate limiting
 - 🤖 ALTCHA - Privacy-friendly CAPTCHA alternative
 - 🔐 Caddy-Defender - Advanced threat detection and mitigation
@@ -28,6 +28,8 @@ A production-ready Caddy web server setup with automatic HTTPS, DNS-01 challenge
 ## Plugins Included
 
 - **[caddy-dns/cloudns](https://github.com/caddy-dns/cloudns)**: DNS-01 challenge provider for CloudNS
+- **[caddy-dns/powerdns](https://github.com/caddy-dns/powerdns)**: DNS-01 challenge provider for Kumpedns (PowerDNS)
+- **autons** (built in): Chooses CloudNS or Kumpedns for a Let's Encrypt DNS-01 challenge by matching the domain's nameservers against templates
 - **[caddy-ratelimit](https://github.com/mholt/caddy-ratelimit)**: Advanced rate limiting and traffic control
 - **[caddy-altcha](https://github.com/stardothosting/caddy-altcha)**: CAPTCHA-free spam protection using cryptographic challenges
 - **[caddy-defender](https://github.com/JasonLovesDoggo/caddy-defender)**: Blocks AI bots and cloud services from training on your content
@@ -42,6 +44,7 @@ A production-ready Caddy web server setup with automatic HTTPS, DNS-01 challenge
     export ACME_EMAIL=your-email@example.com
     export CLOUDNS_AUTH_ID=your-auth-id
     export CLOUDNS_AUTH_PASSWORD=your-auth-password
+    export KUMPEDNS_API_TOKEN=your-api-token
     # Required if using ALTCHA spam protection
     export ALTCHA_HMAC_KEY=$(openssl rand -base64 32)
     ```
@@ -63,6 +66,7 @@ A production-ready Caddy web server setup with automatic HTTPS, DNS-01 challenge
       -e ACME_EMAIL=${ACME_EMAIL} \
       -e CLOUDNS_AUTH_ID=${CLOUDNS_AUTH_ID} \
       -e CLOUDNS_AUTH_PASSWORD=${CLOUDNS_AUTH_PASSWORD} \
+      -e KUMPEDNS_API_TOKEN=${KUMPEDNS_API_TOKEN} \
       -e ALTCHA_HMAC_KEY=${ALTCHA_HMAC_KEY} \
       -v $(pwd)/sites:/sites \
       -v caddy_data:/data \
@@ -446,11 +450,11 @@ your-domain.com {
 
 #### Essential Defaults
 
-- `ssl_defaults` - **Recommended starting point** - Includes CloudNS DNS-01, error pages, and compression
+- `ssl_defaults` - **Recommended starting point** - Chooses CloudNS or Kumpedns for the certificate challenge, plus error pages and compression
 - `site_defaults` - Error pages and compression (no SSL config)
 - `minimal_defaults` - Just error pages, no extras
 
-**Quick Start:** Add `import ssl_defaults` to your site config to automatically get HTTPS with CloudNS DNS-01, custom error pages (404, 502, 503, 504), and compression. This is the recommended starting point for most sites.
+**Quick Start:** Add `import ssl_defaults` to your site config to get HTTPS, custom error pages (404, 502, 503, 504), and compression. Certificate requests and renewals look up the domain's current nameservers. `pns*.kumpedns.us` uses CloudNS, so existing CloudNS certificates keep renewing. After a zone's nameservers change to `ns*.kumpedns.us`, the next renewal uses Kumpedns. Every authoritative nameserver must match the same template.
 
 ```caddyfile
 your-domain.com {
@@ -465,7 +469,7 @@ If you need SSL with a different provider or want more control, use the individu
 
 ```caddyfile
 your-domain.com {
-    import cloudns_dns         # or your own tls config
+    import auto_dns            # or cloudns_dns / kumpedns_dns to force one provider
     import site_defaults       # error pages + compression
 ```
 
@@ -519,7 +523,9 @@ your-domain.com {
 
 #### Other
 
+- `auto_dns` - Let's Encrypt DNS-01 from the zone's current nameservers. `pns*.kumpedns.us` uses CloudNS (existing certificates). `ns*.kumpedns.us` uses Kumpedns after the zone moves. Add a `template` or `resolver` line to extend either list.
 - `cloudns_dns` - CloudNS DNS-01 configuration
+- `kumpedns_dns` - Kumpedns (PowerDNS) DNS-01 configuration (`https://www.kumpedns.us`, token from `KUMPEDNS_API_TOKEN`)
 - `compression` - Gzip/Zstd compression
 - `static_cache` - Aggressive static asset caching
 - `static_cache_moderate` - Moderate caching
@@ -672,8 +678,9 @@ See [error-pages/README.md](error-pages/README.md) for customization options.
 | Variable | Description | Required |
 | --- | --- | --- |
 | `ACME_EMAIL` | Email for Let's Encrypt | Yes |
-| `CLOUDNS_AUTH_ID` | CloudNS authentication ID | Yes (if using DNS-01) |
-| `CLOUDNS_AUTH_PASSWORD` | CloudNS authentication password | Yes (if using DNS-01) |
+| `CLOUDNS_AUTH_ID` | CloudNS authentication ID | Yes (if using CloudNS or `auto_dns`) |
+| `CLOUDNS_AUTH_PASSWORD` | CloudNS authentication password | Yes (if using CloudNS or `auto_dns`) |
+| `KUMPEDNS_API_TOKEN` | Kumpedns / PowerDNS API token | Yes (if using Kumpedns or `auto_dns`) |
 | `ALTCHA_HMAC_KEY` | HMAC key for ALTCHA (generate with `openssl rand -hex 32`) | Yes (if using ALTCHA) |
 
 ## File Structure

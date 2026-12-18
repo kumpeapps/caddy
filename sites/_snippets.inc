@@ -415,6 +415,9 @@
         propagation_delay 2m
         propagation_timeout -1
         resolvers 1.1.1.1 8.8.8.8
+        # CertMagic sends ttl 0 when this is unset. The Kumpedns DNS-01 API
+        # rejects that with HTTP 422, so the certificate is never issued.
+        dns_ttl 5m
     }
 }
 
@@ -433,6 +436,9 @@
         propagation_delay 2m
         propagation_timeout -1
         resolvers 1.1.1.1 8.8.8.8
+        # CertMagic sends ttl 0 when this is unset. The Kumpedns DNS-01 API
+        # rejects that with HTTP 422, so the certificate is never issued.
+        dns_ttl 5m
     }
 }
 
@@ -464,6 +470,9 @@
         propagation_delay 2m
         propagation_timeout -1
         resolvers 1.1.1.1 8.8.8.8
+        # CertMagic sends ttl 0 when this is unset. The Kumpedns DNS-01 API
+        # rejects that with HTTP 422, so the certificate is never issued.
+        dns_ttl 5m
     }
 }
 

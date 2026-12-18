@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/caddy-dns/cloudns v1.1.0
 	github.com/caddy-dns/powerdns v1.0.2
-	github.com/caddyserver/caddy/v2 v2.11.5
+	github.com/caddyserver/caddy/v2 v2.11.9
 	github.com/libdns/libdns v1.1.1
 	go.uber.org/zap v1.28.0
 )
@@ -33,7 +33,7 @@ require (
 	go.uber.org/multierr v1.11.0 // indirect
 	go.uber.org/zap/exp v0.3.0 // indirect
 	golang.org/x/crypto v0.57.0 // indirect
-	golang.org/x/net v0.59.0 // indirect
+	golang.org/x/net v0.60.0 // indirect
 	golang.org/x/sys v0.48.0 // indirect
 	golang.org/x/term v0.46.0 // indirect
 	golang.org/x/text v0.42.0 // indirect

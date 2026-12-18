@@ -1,7 +1,7 @@
-FROM caddy:2.11.2-builder AS builder
+FROM caddy:2.11.9-builder AS builder
 # Plugin versions pinned for reproducibility
 # Update these periodically to get security fixes and new features
-# Versions last checked: March 11, 2026
+# Versions last checked: December 18, 2026
 COPY caddy-dns-autons /src/caddy-dns-autons
 RUN xcaddy build \
     --with github.com/caddy-dns/cloudns@v1.1.0 \
@@ -12,7 +12,7 @@ RUN xcaddy build \
     --with pkg.jsn.cam/caddy-defender=github.com/JasonLovesDoggo/caddy-defender@v0.10.0 \
     --with github.com/toowoxx/caddy2-html-injection-plugin@v0.8.0
 
-FROM caddy:2.11.2
+FROM caddy:2.11.9
 COPY --from=builder /usr/bin/caddy /usr/bin/caddy
 
 # Install bash for management scripts (validate-config.sh, safe-reload.sh)

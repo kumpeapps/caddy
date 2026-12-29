@@ -454,7 +454,7 @@ your-domain.com {
 - `site_defaults` - Error pages and compression (no SSL config)
 - `minimal_defaults` - Just error pages, no extras
 
-**Quick Start:** Add `import ssl_defaults` to your site config to get HTTPS, custom error pages (404, 502, 503, 504), and compression. Certificate requests and renewals look up the domain's current nameservers. `pns*.kumpedns.us` uses CloudNS, so existing CloudNS certificates keep renewing. After a zone's nameservers change to `ns*.kumpedns.us`, the next renewal uses Kumpedns. Every authoritative nameserver must match the same template.
+**Quick Start:** Add `import ssl_defaults` to your site config to get HTTPS, custom error pages (404, 502, 503, 504), and compression. Certificate requests and renewals look up the domain's current nameservers. Any `pns*.kumpedns.us` nameserver uses CloudNS, including a zone that still lists both `pns*` and `ns*` hosts. PowerDNS is used only after every nameserver is `ns*.kumpedns.us`.
 
 ```caddyfile
 your-domain.com {
@@ -523,7 +523,7 @@ your-domain.com {
 
 #### Other
 
-- `auto_dns` - Let's Encrypt DNS-01 from the zone's current nameservers. `pns*.kumpedns.us` uses CloudNS (existing certificates). `ns*.kumpedns.us` uses Kumpedns after the zone moves. Add a `template` or `resolver` line to extend either list.
+- `auto_dns` - Let's Encrypt DNS-01 from the zone's current nameservers. Any `pns*.kumpedns.us` host uses CloudNS, including mixed `pns*` and `ns*` sets. Kumpedns is used only when every nameserver is `ns*.kumpedns.us`. Add a `template` or `resolver` line to extend either list.
 - `cloudns_dns` - CloudNS DNS-01 configuration
 - `kumpedns_dns` - Kumpedns (PowerDNS) DNS-01 configuration (`https://www.kumpedns.us`, token from `KUMPEDNS_API_TOKEN`)
 - `compression` - Gzip/Zstd compression

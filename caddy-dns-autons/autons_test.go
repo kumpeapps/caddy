@@ -53,10 +53,25 @@ func TestTemplatesMatchCurrentAndFutureNameservers(t *testing.T) {
 	}
 }
 
-func TestMixedNameserversFail(t *testing.T) {
-	_, _, err := testProvider().selectDelegate([]string{"pns31.kumpedns.us", "ns11.kumpedns.us"})
-	if err == nil || !strings.Contains(err.Error(), "more than one template") {
-		t.Fatalf("expected mixed-template error, got %v", err)
+func TestNameserverProviderSelection(t *testing.T) {
+	p := testProvider()
+	cases := []struct {
+		name  string
+		hosts []string
+		want  string
+	}{
+		{name: "pns only", hosts: []string{"pns31.kumpedns.us", "pns32.kumpedns.us"}, want: "cloudns"},
+		{name: "pns and ns", hosts: []string{"pns31.kumpedns.us", "ns11.kumpedns.us", "pns32.kumpedns.us", "ns12.kumpedns.us"}, want: "cloudns"},
+		{name: "ns only", hosts: []string{"ns10.kumpedns.us", "ns11.kumpedns.us", "ns12.kumpedns.us", "ns13.kumpedns.us"}, want: "powerdns"},
+	}
+	for _, tc := range cases {
+		got, _, err := p.selectDelegate(tc.hosts)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if got.name != tc.want {
+			t.Fatalf("%s selected %s, want %s", tc.name, got.name, tc.want)
+		}
 	}
 }
 
@@ -305,15 +320,25 @@ func TestResolverFallsBackToSystem(t *testing.T) {
 	}
 }
 
-func TestResolversDisagree(t *testing.T) {
-	_, err := resolveNames(context.Background(), "example.com", []string{"1.1.1.1:53", "8.8.8.8:53"}, func(ctx context.Context, server, name string) ([]string, error) {
+func TestResolversMergeDuringNameserverMove(t *testing.T) {
+	hosts, err := resolveNames(context.Background(), "example.com", []string{"1.1.1.1:53", "8.8.8.8:53"}, func(ctx context.Context, server, name string) ([]string, error) {
 		if server == "1.1.1.1:53" {
 			return []string{"pns31.kumpedns.us"}, nil
 		}
-		return []string{"ns11.kumpedns.us"}, nil
+		return []string{"ns11.kumpedns.us", "pns31.kumpedns.us"}, nil
 	}, nil)
-	if err == nil || !strings.Contains(err.Error(), "disagree") {
-		t.Fatalf("expected disagreement, got %v", err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(hosts) != 2 || hosts[0] != "pns31.kumpedns.us" || hosts[1] != "ns11.kumpedns.us" {
+		t.Fatalf("hosts = %#v", hosts)
+	}
+	got, _, err := testProvider().selectDelegate(hosts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.name != "cloudns" {
+		t.Fatalf("selected %s, want cloudns", got.name)
 	}
 }
 

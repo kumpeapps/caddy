@@ -449,9 +449,12 @@
 # Existing CloudNS certificates keep renewing while the zone uses pns*.kumpedns.us.
 # After those nameservers change to ns*.kumpedns.us, the next renewal uses Kumpedns.
 # "*" matches any text, so ns14.kumpedns.us or pns35.kumpedns.us needs no new line.
-# Every authoritative nameserver must match the same template.
-#   pns*.kumpedns.us -> CloudNS
-#   ns*.kumpedns.us  -> Kumpedns
+# Any pns*.kumpedns.us nameserver keeps CloudNS, including a zone that still
+# lists both pns* and ns* hosts. PowerDNS is used only when every nameserver
+# is ns*.kumpedns.us.
+#   pns*.kumpedns.us          -> CloudNS
+#   pns*.kumpedns.us + ns*    -> CloudNS
+#   ns*.kumpedns.us only      -> Kumpedns
 (auto_dns) {
     tls {
         dns autons {

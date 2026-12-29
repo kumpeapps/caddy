@@ -158,8 +158,10 @@ func (p *Provider) prepareLookup() error {
 //
 // A template is a shell pattern matched against the full nameserver host.
 // "*" matches any text, so ns14.kumpedns.us matches ns*.kumpedns.us without
-// another config change. The first matching template wins. Every authoritative
-// nameserver must match that same template.
+// another config change. Every authoritative nameserver must match a template.
+// When nameservers match more than one template, the earliest template wins:
+// any pns*.kumpedns.us host selects CloudNS, and PowerDNS is used only when
+// every nameserver matches ns*.kumpedns.us.
 func (p *Provider) UnmarshalCaddyfile(d *caddyfile.Dispenser) error {
 	for d.Next() {
 		if d.NextArg() {
@@ -337,9 +339,9 @@ func (p *Provider) lookupZone(ctx context.Context, zone string) ([]string, error
 }
 
 func (p *Provider) selectDelegate(hosts []string) (delegate, []string, error) {
-	matchedByRule := map[int][]string{}
-	var order []int
+	var matched []string
 	var unmatched []string
+	best := -1
 	for _, host := range hosts {
 		host = normalize(host)
 		if host == "" {
@@ -360,26 +362,18 @@ func (p *Provider) selectDelegate(hosts []string) (delegate, []string, error) {
 			unmatched = append(unmatched, host)
 			continue
 		}
-		if _, seen := matchedByRule[rule]; !seen {
-			order = append(order, rule)
+		matched = append(matched, host)
+		if best == -1 || rule < best {
+			best = rule
 		}
-		matchedByRule[rule] = append(matchedByRule[rule], host)
 	}
 	if len(unmatched) > 0 {
 		return delegate{}, nil, fmt.Errorf("authoritative nameservers not covered by a template: %s (nameservers: %s; templates: %s)", strings.Join(unmatched, ", "), strings.Join(normalizedHosts(hosts), ", "), p.templateList())
 	}
-	if len(order) == 0 {
+	if best == -1 {
 		return delegate{}, nil, fmt.Errorf("no nameserver matched a template (nameservers: %s; templates: %s)", strings.Join(normalizedHosts(hosts), ", "), p.templateList())
 	}
-	if len(order) > 1 {
-		parts := make([]string, 0, len(order))
-		for _, idx := range order {
-			d := p.loaded[idx]
-			parts = append(parts, fmt.Sprintf("%s matches %s (%s)", strings.Join(matchedByRule[idx], ", "), d.pattern, d.name))
-		}
-		return delegate{}, nil, fmt.Errorf("nameservers match more than one template: %s", strings.Join(parts, "; "))
-	}
-	return p.loaded[order[0]], matchedByRule[order[0]], nil
+	return p.loaded[best], matched, nil
 }
 
 func (p *Provider) templateList() string {
@@ -455,21 +449,20 @@ func resolveNames(ctx context.Context, name string, servers []string, query host
 		servers = defaultResolvers
 	}
 	var (
-		found       []string
-		foundServer string
-		notFound    int
-		failures    []string
+		found    []string
+		notFound int
+		failures []string
 	)
 	for _, server := range servers {
 		hosts, err := query(ctx, server, name)
 		switch {
 		case err == nil && len(hosts) > 0:
 			hosts = normalizedHosts(hosts)
-			if found != nil && !sameHosts(found, hosts) {
-				return nil, fmt.Errorf("resolvers disagree for %s: %s returned %s; %s returned %s", name, foundServer, strings.Join(found, ", "), server, strings.Join(hosts, ", "))
+			if found == nil {
+				found = hosts
+				continue
 			}
-			found = hosts
-			foundServer = server
+			found = mergeHosts(found, hosts)
 		case err == nil || isNotFound(err):
 			notFound++
 		default:
@@ -499,22 +492,21 @@ func resolveNames(ctx context.Context, name string, servers []string, query host
 	return nil, fmt.Errorf("%w; system resolver: %v", publicErr, err)
 }
 
-func sameHosts(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	seen := make(map[string]int, len(a))
-	for _, host := range a {
-		seen[normalize(host)]++
-	}
-	for _, host := range b {
+func mergeHosts(a, b []string) []string {
+	seen := make(map[string]struct{}, len(a)+len(b))
+	out := make([]string, 0, len(a)+len(b))
+	for _, host := range append(append([]string{}, a...), b...) {
 		host = normalize(host)
-		if seen[host] == 0 {
-			return false
+		if host == "" {
+			continue
 		}
-		seen[host]--
+		if _, ok := seen[host]; ok {
+			continue
+		}
+		seen[host] = struct{}{}
+		out = append(out, host)
 	}
-	return true
+	return out
 }
 
 func queryServer(ctx context.Context, server, name string) ([]string, error) {
